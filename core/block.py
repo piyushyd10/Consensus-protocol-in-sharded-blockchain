@@ -3,11 +3,12 @@ from core.transaction import Transaction
 
 
 class Block:
-    def __init__(self, index, transactions, prev_hash):
+    def __init__(self, index, transactions, prev_hash, epoch=None):
         self.index = index
         self.timestamp = time.time()
         self.transactions = self._normalize_transactions(transactions)
         self.prev_hash = prev_hash
+        self.epoch = epoch
         self.hash = self.calc_hash()
 
     def _normalize_transactions(self, transactions):
@@ -37,7 +38,8 @@ class Block:
             'index': self.index,
             'timestamp': self.timestamp,
             'transactions': tx_list,
-            'prev_hash': self.prev_hash
+            'prev_hash': self.prev_hash,
+            'epoch': self.epoch
         }, sort_keys=True).encode()
         return hashlib.sha256(block_string).hexdigest()
 
@@ -47,10 +49,10 @@ class Blockchain:
         self.chain = [self.genesis_block()]
 
     def genesis_block(self):
-        return Block(0, [{'sender': None, 'recipient': None, 'amount': None, 'timestamp': None}], '0')
+        return Block(0, [{'sender': None, 'recipient': None, 'amount': None, 'timestamp': None}], '0', epoch=0)
 
-    def add_block(self, transactions):
+    def add_block(self, transactions, epoch):
         prev = self.chain[-1]
-        new_block = Block(len(self.chain), transactions, prev.hash)
+        new_block = Block(len(self.chain), transactions, prev.hash, epoch=epoch)
         self.chain.append(new_block)
 

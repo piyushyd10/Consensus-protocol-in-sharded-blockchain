@@ -1,8 +1,8 @@
 from typing import Tuple
 from core.transaction import Transaction
+from core.state import AccountState
 
-
-def validate_transaction(tx: Transaction) -> Tuple[bool, str]:
+def validate_transaction(tx: Transaction, state: AccountState) -> Tuple[bool, str]:
     if not isinstance(tx, Transaction):
         return False, 'not a Transaction'
     if tx.sender is None:
@@ -11,16 +11,19 @@ def validate_transaction(tx: Transaction) -> Tuple[bool, str]:
         return False, 'missing recipient'
     if tx.amount is not None and (not isinstance(tx.amount, (int, float)) or tx.amount < 0):
         return False, 'invalid amount'
-    # signature presence is required for non-beacon transactions
     if tx.sender != 'Beacon' and not tx.signature:
         return False, 'missing signature'
-    # Optional: could verify signature here but we keep validation separate
+    if tx.sender != 'Beacon':
+        # Check balance and nonce
+        if state.get_balance(tx.sender) < tx.amount:
+            return False, 'insufficient balance'
+        if state.get_nonce(tx.sender) != tx.nonce:
+            return False, 'invalid nonce'
     return True, ''
 
-
-def validate_block_transactions(transactions) -> Tuple[bool, str]:
+def validate_block_transactions(transactions, state: AccountState) -> Tuple[bool, str]:
     for tx in transactions:
-        ok, err = validate_transaction(tx)
+        ok, err = validate_transaction(tx, state)
         if not ok:
             return False, f'invalid transaction: {err}'
     return True, ''
