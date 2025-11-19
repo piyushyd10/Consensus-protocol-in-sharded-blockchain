@@ -46,22 +46,43 @@ def main():
 	cross_shard_atomic = False
 	try:
 		epoch = consensus_mgr.epoch
+		print(f"\n--- Committees Before Shard 0 Block ---")
+		for i, committee in enumerate(consensus_mgr.committees):
+			print(f'Shard {i} committee: {committee.members}')
+		print("Credit Scores BEFORE Shard 0 Block:")
+		for v, score in consensus_mgr.credit_scores.items():
+			print(f"{v}: {score:.2f}")
+		print(f"Blacklist BEFORE: {sorted(list(consensus_mgr.blacklist))}")
 		beacon.add_shard_block(0, [tx1, cross_tx], state, epoch)
 		state.apply_tx(tx1)
-		# Simulate broadcasting new block to all validators
 		block0 = beacon.shards[0].chain[-1]
 		network.broadcast('V1', f"Shard 0 new block: {block0.hash}")
+		print("\nCredit Scores AFTER Shard 0 Block:")
+		for v, score in consensus_mgr.credit_scores.items():
+			print(f"{v}: {score:.2f}")
+		print(f"Blacklist AFTER: {sorted(list(consensus_mgr.blacklist))}")
+		for i, committee in enumerate(consensus_mgr.committees):
+			print(f'Shard {i} committee: {committee.members}')
 		# For cross-shard, create a receipt in recipient shard
 		if cross_tx.cross_shard:
-			receipt_id = f"{cross_tx.sender}-{cross_tx.nonce}"  # Simple receipt id
+			receipt_id = f"{cross_tx.sender}-{cross_tx.nonce}"
 			recipient_nonce = state.get_nonce(cross_tx.recipient)
 			receipt_tx = Transaction(sender=cross_tx.sender, recipient=cross_tx.recipient, amount=cross_tx.amount, public_key=cross_tx.public_key, nonce=recipient_nonce, cross_shard=True, receipt_id=receipt_id)
 			receipt_tx.sign(sk_a)
+			print("Credit Scores BEFORE Shard 1 Receipt Block:")
+			for v, score in consensus_mgr.credit_scores.items():
+				print(f"{v}: {score:.2f}")
+			print(f"Blacklist BEFORE: {sorted(list(consensus_mgr.blacklist))}")
 			try:
 				beacon.add_shard_block(1, [receipt_tx], state, epoch)
 				block1 = beacon.shards[1].chain[-1]
 				network.broadcast('V2', f"Shard 1 new block: {block1.hash}")
-				# Atomicity: only apply state if both source and receipt are in shard blocks
+				print("\nCredit Scores AFTER Shard 1 Receipt Block:")
+				for v, score in consensus_mgr.credit_scores.items():
+					print(f"{v}: {score:.2f}")
+				print(f"Blacklist AFTER: {sorted(list(consensus_mgr.blacklist))}")
+				for i, committee in enumerate(consensus_mgr.committees):
+					print(f'Shard {i} committee: {committee.members}')
 				source_included = any(t.receipt_id == None and t.sender == cross_tx.sender and t.nonce == cross_tx.nonce for t in beacon.shards[0].chain[-1].transactions)
 				receipt_included = any(t.receipt_id == receipt_id for t in beacon.shards[1].chain[-1].transactions)
 				if source_included and receipt_included:
@@ -73,10 +94,20 @@ def main():
 		print(f"Shard block error: {e}")
 	try:
 		epoch = consensus_mgr.epoch
+		print("Credit Scores BEFORE Shard 1 Block:")
+		for v, score in consensus_mgr.credit_scores.items():
+			print(f"{v}: {score:.2f}")
+		print(f"Blacklist BEFORE: {sorted(list(consensus_mgr.blacklist))}")
 		beacon.add_shard_block(1, [tx2], state, epoch)
 		state.apply_tx(tx2)
 		block1 = beacon.shards[1].chain[-1]
 		network.broadcast('V3', f"Shard 1 new block: {block1.hash}")
+		print("\nCredit Scores AFTER Shard 1 Block:")
+		for v, score in consensus_mgr.credit_scores.items():
+			print(f"{v}: {score:.2f}")
+		print(f"Blacklist AFTER: {sorted(list(consensus_mgr.blacklist))}")
+		for i, committee in enumerate(consensus_mgr.committees):
+			print(f'Shard {i} committee: {committee.members}')
 	except ValueError as e:
 		print(f"Shard 1 block error: {e}")
 
@@ -128,9 +159,17 @@ def main():
 
 	# Rotate committees and show new assignments for next epoch
 	print('\n--- Committee Rotation Demo ---')
+	print("Credit Scores BEFORE Committee Rotation:")
+	for v, score in consensus_mgr.credit_scores.items():
+		print(f"{v}: {score:.2f}")
+	print(f"Blacklist BEFORE: {sorted(list(consensus_mgr.blacklist))}")
 	consensus_mgr.rotate_committees()
+	print(f"Blacklist AFTER Rotation: {sorted(list(consensus_mgr.blacklist))}")
 	for i, committee in enumerate(consensus_mgr.committees):
 		print(f'Epoch {consensus_mgr.epoch} - Shard {i} committee: {committee.members}')
+	print("\nCredit Scores AFTER Committee Rotation:")
+	for v, score in consensus_mgr.credit_scores.items():
+		print(f"{v}: {score:.2f}")
 	# Stop network simulation threads
 	network.stop_all()
 
